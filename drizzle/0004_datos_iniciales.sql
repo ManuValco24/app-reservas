@@ -1,0 +1,5 @@
+INSERT OR IGNORE INTO bar (id,nombre,logo_url,enlace_carta,confirmacion_automatica,whatsapp_phone_id) VALUES ('main','Bar La Plaza','','',0,'');
+--> statement-breakpoint
+INSERT OR IGNORE INTO zonas (id,nombre,orden) VALUES ('interior','Interior',1),('terraza','Terraza',2),('barra','Barra',3);
+--> statement-breakpoint
+INSERT OR IGNORE INTO horarios (id,zona_id,hora,mesas) VALUES ('interior-1330','interior','13:30',5),('interior-1400','interior','14:00',5),('interior-1430','interior','14:30',5),('interior-1500','interior','15:00',5),('interior-2030','interior','20:30',5),('interior-2100','interior','21:00',5),('interior-2130','interior','21:30',5),('interior-2200','interior','22:00',5),('terraza-1330','terraza','13:30',5),('terraza-1400','terraza','14:00',5),('terraza-1430','terraza','14:30',5),('terraza-2000','terraza','20:00',5),('terraza-2030','terraza','20:30',5),('terraza-2100','terraza','21:00',5),('terraza-2130','terraza','21:30',5),('barra-1200','barra','12:00',3),('barra-1300','barra','13:00',3),('barra-1400','barra','14:00',3),('barra-1930','barra','19:30',3),('barra-2030','barra','20:30',3),('barra-2130','barra','21:30',3);

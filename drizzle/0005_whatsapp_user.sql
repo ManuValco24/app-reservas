@@ -1,0 +1,1 @@
+ALTER TABLE `bar` ADD `whatsapp_user_id` text DEFAULT '' NOT NULL;
