@@ -3,8 +3,9 @@ import { useState, useTransition } from 'react';
 
 import { guardarAjustes } from '@/app/admin/actions';
 import { button, input } from '@/components/ui';
+import { DIAS, parseDias } from '@/lib/dias';
 
-export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; whatsappPhoneId: string } }) {
+export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; diasCerrados: string } }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -28,8 +29,17 @@ export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; 
         <input name="auto" type="checkbox" defaultChecked={bar.confirmacionAutomatica} className="size-5" />
         Confirmación automática al reservar
       </label>
-      <p className="-mt-3 text-sm text-zinc-500">Desactivada: las reservas quedan pendientes hasta que las confirmes o rechaces.</p>
-      <label className="font-medium">Identificador del número de WhatsApp<input name="whatsappPhoneId" defaultValue={bar.whatsappPhoneId} className={input} /></label>
+      <p className="-mt-3 text-sm text-zinc-500">Desactivada: las reservas quedan pendientes hasta que las confirmes o rechaces. El cliente recibe siempre un correo con el estado.</p>
+      <fieldset>
+        <legend className="font-medium">Días de la semana que el bar cierra siempre</legend>
+        <div className="mt-2 flex flex-wrap gap-3">
+          {DIAS.map((d, i) => (
+            <label key={i} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="cerrado" value={i} defaultChecked={parseDias(bar.diasCerrados).includes(i)} className="size-4" />{d}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {msg && <p role="status" className={msg.ok ? 'text-emerald-700' : 'text-red-700'}>{msg.text}</p>}
       <button disabled={pending} className={button.primary}>{pending ? 'Guardando…' : 'Guardar'}</button>
     </form>

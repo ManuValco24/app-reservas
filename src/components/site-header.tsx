@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { MobileMenu } from '@/components/mobile-menu';
 import { SignOutButton } from '@/components/sign-out-button';
 import { getBar } from '@/lib/bar';
 import { currentSession } from '@/lib/auth';
@@ -14,6 +15,11 @@ export async function SiteHeader() {
   const bar = await getBar();
   const session = site.accounts ? await currentSession({ admin: false }) : null;
   const links = session ? [...site.nav, ...site.appNav] : site.nav;
+  const cartaLink = bar.enlaceCarta ? (
+    <a className={link} href={bar.enlaceCarta} target="_blank" rel="noopener noreferrer">
+      Ver la carta
+    </a>
+  ) : null;
   const items = (
     <>
       {links.map((l) => (
@@ -21,6 +27,7 @@ export async function SiteHeader() {
           {l.label}
         </Link>
       ))}
+      {cartaLink}
       {!site.accounts ? null : session ? (
         <SignOutButton className={`${link} text-left`} />
       ) : (
@@ -50,26 +57,7 @@ export async function SiteHeader() {
           {bar.nombre}
         </Link>
         <nav className="hidden items-center gap-1 md:flex">{items}</nav>
-        <details className="relative md:hidden">
-          <summary
-            aria-label="Menu"
-            className="cursor-pointer list-none rounded-md p-2 text-zinc-700 hover:bg-zinc-100 [&::-webkit-details-marker]:hidden"
-          >
-            <svg
-              aria-hidden
-              className="size-6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.8}
-              viewBox="0 0 24 24"
-            >
-              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-            </svg>
-          </summary>
-          <nav className="absolute right-0 mt-2 grid w-56 gap-1 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg">
-            {items}
-          </nav>
-        </details>
+        <MobileMenu>{items}</MobileMenu>
       </div>
     </header>
   );

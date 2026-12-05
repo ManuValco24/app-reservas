@@ -2,10 +2,12 @@ import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { AdminTabs } from '@/app/admin/tabs';
 import { AutoRefresh, EstadoButtons } from '@/app/admin/controls';
 import { AppPage, Badge, Card, EmptyState, Stat } from '@/components/ui';
-import { reservas } from '@/db/schema';
+import { bar as barT, cierres, reservas } from '@/db/schema';
 import { isAdmin } from '@/lib/admin';
+import { diaSemana, DIAS, fechaBonita, parseDias } from '@/lib/dias';
 import { nowMadrid } from '@/lib/bar';
 import { loadPage } from '@/lib/load-page';
 
@@ -19,27 +21,41 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { user, data } = await loadPage(() => [
     db_list(fecha),
     db_count(fecha),
+    db.select().from(cierres).where(eq(cierres.fecha, fecha)).limit(1),
+    db.select().from(barT).where(eq(barT.id, 'main')).limit(1),
   ] as const);
   if (!user) redirect('/login');
   if (!isAdmin(user)) redirect('/');
-  const [rows, [c]] = data;
+  const [rows, [c], [cierre], [barRow]] = data;
+  const bar = barRow ?? { diasCerrados: '' };
+  const dia = diaSemana(fecha);
+  const cerrado = cierre ? (cierre.motivo || 'Día cerrado') : parseDias(bar.diasCerrados).includes(dia) ? `Cierre semanal (${DIAS[dia].toLowerCase()})` : '';
+  const pendientes = rows.filter((r) => r.estado === 'pendiente').length;
+  const mover = (n: number) => new Date(new Date(`${fecha}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const nav = 'rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium';
   return (
     <AppPage
       title="Reservas del día"
       description="Se actualiza solo cada minuto."
       action={
-        <form className="flex gap-2">
+        <form className="flex flex-wrap items-center gap-2">
+          <Link className={nav} href={`/admin?fecha=${mover(-1)}`} aria-label="Día anterior">←</Link>
+          <Link className={nav} href="/admin">Hoy</Link>
+          <Link className={nav} href={`/admin?fecha=${mover(1)}`} aria-label="Día siguiente">→</Link>
           <input type="date" name="fecha" defaultValue={fecha} className="rounded-lg border border-zinc-300 px-3 py-2" />
           <button className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium">Ver</button>
         </form>
       }
     >
+      <AdminTabs active="/admin" />
       <AutoRefresh />
-      <div className="grid grid-cols-2 gap-4">
-        <Stat label="Mesas reservadas" value={c?.n ?? 0} hint="Pendientes y confirmadas" />
+      {cerrado && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">El bar está cerrado este día: {cerrado}.</p>}
+      <div className="grid grid-cols-3 gap-4">
+        <Stat label="Reservas" value={c?.n ?? 0} hint="Sin contar rechazadas" />
+        <Stat label="Pendientes" value={pendientes} hint="Esperan tu respuesta" />
         <Stat label="Comensales" value={c?.personas ?? 0} />
       </div>
-      <Card title={fecha.split('-').reverse().join('/')}>
+      <Card title={`${DIAS[dia]} ${fechaBonita(fecha)}`}>
         {rows.length === 0 ? (
           <EmptyState title="Sin reservas este día" text="Cuando alguien reserve, aparecerá aquí." />
         ) : (
@@ -53,6 +69,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                   <p className="text-sm text-zinc-600">
                     {r.comensales} personas · {r.zona} · <a className="underline" href={`tel:${r.telefono}`}>{r.telefono}</a>
                   </p>
+                  {r.email && <p className="text-sm text-zinc-600"><a className="underline" href={`mailto:${r.email}`}>{r.email}</a></p>}
                 </div>
                 <EstadoButtons id={r.id} estado={r.estado} />
               </li>
@@ -60,7 +77,6 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </ul>
         )}
       </Card>
-      <p className="text-sm"><Link className="underline" href="/admin/ajustes">Ajustes del bar</Link></p>
     </AppPage>
   );
 }

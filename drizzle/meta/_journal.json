@@ -43,6 +43,13 @@
       "when": 1796497767082,
       "tag": "0005_whatsapp_user",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796498743922,
+      "tag": "0006_giant_stick",
+      "breakpoints": true
     }
   ]
 }

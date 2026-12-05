@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
+import { totalum } from 'totalum-sdk';
 
 import { db } from '@/db';
 import { bar } from '@/db/schema';
 
 export async function getBar() {
   const [row] = await db.select().from(bar).where(eq(bar.id, 'main')).limit(1);
-  return row ?? { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '' };
+  return row ?? { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '', diasCerrados: '' };
 }
 
 /** Today in Madrid as YYYY-MM-DD, and the current HH:MM there. */
@@ -14,30 +15,31 @@ export function nowMadrid() {
   return { today: p.slice(0, 10), time: p.slice(11, 16) };
 }
 
-export async function sendWhatsApp(phoneId: string, phone: string, text: string) {
-  const token = process.env.WHATSAPP_TOKEN;
-  if (!token || !phoneId) {
-    console.log('whatsapp: not configured, message not sent');
-    return false;
-  }
-  let to = phone.replace(/\D/g, '');
-  if (to.length === 9) to = `34${to}`;
-  try {
-    const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }),
-    });
-    console.log('whatsapp: sent', res.status);
-    return res.ok;
-  } catch (e) {
-    console.error('whatsapp: failed', e);
-    return false;
-  }
-}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function mensaje(bar: string, nombre: string, fecha: string, hora: string, ok: boolean) {
-  return ok
-    ? `Hola ${nombre}, tu reserva en ${bar} para el ${fecha} a las ${hora} está confirmada. ¡Te esperamos!`
-    : `Hola ${nombre}, lo sentimos: no hemos podido reservar tu mesa en ${bar} para el ${fecha} a las ${hora}. Puedes probar con otra hora.`;
+/** Avisa al cliente por correo del estado de su reserva. */
+export async function emailCliente(
+  b: { nombre: string; enlaceCarta: string },
+  r: { email: string; nombreCliente: string; fecha: string; hora: string; comensales: number; zona: string },
+  estado: 'pendiente' | 'confirmada' | 'rechazada',
+) {
+  if (!r.email) return;
+  const [y, m, d] = r.fecha.split('-');
+  const head = {
+    pendiente: ['Hemos recibido tu reserva', 'El bar la revisará y te escribiremos por correo en cuanto la confirme.'],
+    confirmada: ['Tu reserva está confirmada', '¡Te esperamos!'],
+    rechazada: ['No hemos podido reservar tu mesa', 'Lo sentimos. Puedes probar con otra hora u otro día.'],
+  }[estado];
+  const carta = b.enlaceCarta && estado !== 'rechazada' ? `<p><a href="${esc(b.enlaceCarta)}">Ver la carta</a></p>` : '';
+  try {
+    await totalum.email.send({
+      to: r.email,
+      subject: `${head[0]} · ${b.nombre}`,
+      html: `<h2>${head[0]}</h2><p>Hola ${esc(r.nombreCliente)}, ${head[1]}</p><p><b>${d}/${m}/${y}</b> a las <b>${r.hora}</b> · ${r.comensales} personas · ${esc(r.zona)}</p>${carta}<p>${esc(b.nombre)}</p>`,
+      from: { name: b.nombre },
+    });
+    console.log('email cliente enviado', estado);
+  } catch (e) {
+    console.error('email cliente falló', e);
+  }
 }

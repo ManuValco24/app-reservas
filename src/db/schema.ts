@@ -11,12 +11,22 @@ export const bar = sqliteTable('bar', {
   confirmacionAutomatica: integer('confirmacion_automatica', { mode: 'boolean' }).notNull().default(false),
   whatsappPhoneId: text('whatsapp_phone_id').notNull().default(''),
   whatsappUserId: text('whatsapp_user_id').notNull().default(''),
+  // Días de la semana en que el bar cierra cada semana (0 = lunes … 6 = domingo), separados por comas.
+  diasCerrados: text('dias_cerrados').notNull().default(''),
+});
+
+// Fechas concretas en que el bar está cerrado.
+export const cierres = sqliteTable('cierres', {
+  fecha: text().primaryKey(),
+  motivo: text().notNull().default(''),
 });
 
 export const zonas = sqliteTable('zonas', {
   id: text().primaryKey(),
   nombre: text().notNull(),
   orden: integer().notNull().default(0),
+  // Días de la semana en que la zona está abierta (0 = lunes … 6 = domingo), separados por comas.
+  dias: text().notNull().default('0,1,2,3,4,5,6'),
 });
 
 // Franjas por zona; `mesas` = cuántas reservas admite esa franja.
@@ -41,6 +51,7 @@ export const reservas = sqliteTable(
     zona: text().notNull(),
     nombreCliente: text('nombre_cliente').notNull(),
     telefono: text().notNull(),
+    email: text().notNull().default(''),
     estado: text({ enum: ['pendiente', 'confirmada', 'rechazada'] }).notNull().default('pendiente'),
     createdAt: text('created_at').notNull(),
   },

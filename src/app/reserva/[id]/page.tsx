@@ -9,7 +9,7 @@ import { getBar } from '@/lib/bar';
 export const metadata = { title: 'Tu reserva' };
 const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada' } as const;
 const text = {
-  pendiente: 'Hemos recibido tu reserva. El bar la confirmará en breve y te avisará por WhatsApp.',
+  pendiente: 'Hemos recibido tu reserva. El bar la confirmará en breve y te avisará por correo.',
   confirmada: '¡Tu mesa está confirmada! Te esperamos.',
   rechazada: 'Lo sentimos, no hemos podido reservar tu mesa. Prueba con otra hora.',
 } as const;

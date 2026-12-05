@@ -30,7 +30,7 @@ export const site = {
   /** Links everyone sees (landing sections, public pages). */
   nav: [{ href: '/', label: 'Reservar' }] as { href: string; label: string }[],
   /** Links only signed-in users see (dashboard, lists, admin). */
-  appNav: [{ href: '/admin', label: 'Panel' }, { href: '/admin/ajustes', label: 'Ajustes' }] as { href: string; label: string }[],
+  appNav: [{ href: '/admin', label: 'Panel' }] as { href: string; label: string }[],
 };
 
 /** The header and footer appear once the app has something to put in them: links or accounts (a one-page "hello" has neither). */
