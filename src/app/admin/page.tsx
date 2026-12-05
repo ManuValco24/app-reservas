@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, notInArray, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -12,8 +12,8 @@ import { nowMadrid } from '@/lib/bar';
 import { loadPage } from '@/lib/load-page';
 
 export const metadata = { title: 'Panel de reservas' };
-const tone = { pendiente: 'amber', confirmada: 'green', rechazada: 'red' } as const;
-const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada' } as const;
+const tone = { pendiente: 'amber', confirmada: 'green', rechazada: 'red', cancelada: 'red' } as const;
+const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada', cancelada: 'Cancelada' } as const;
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ fecha?: string }> }) {
   const sp = await searchParams;
@@ -51,7 +51,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <AutoRefresh />
       {cerrado && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">El bar está cerrado este día: {cerrado}.</p>}
       <div className="grid grid-cols-3 gap-4">
-        <Stat label="Reservas" value={c?.n ?? 0} hint="Sin contar rechazadas" />
+        <Stat label="Reservas" value={c?.n ?? 0} hint="Sin contar rechazadas ni canceladas" />
         <Stat label="Pendientes" value={pendientes} hint="Esperan tu respuesta" />
         <Stat label="Comensales" value={c?.personas ?? 0} />
       </div>
@@ -71,7 +71,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                   </p>
                   {r.email && <p className="text-sm text-zinc-600"><a className="underline" href={`mailto:${r.email}`}>{r.email}</a></p>}
                 </div>
-                <EstadoButtons id={r.id} estado={r.estado} />
+                {r.estado !== 'cancelada' && <EstadoButtons id={r.id} estado={r.estado} />}
               </li>
             ))}
           </ul>
@@ -89,5 +89,5 @@ function db_count(fecha: string) {
   return db
     .select({ n: sql<number>`count(*)`, personas: sql<number>`coalesce(sum(${reservas.comensales}),0)` })
     .from(reservas)
-    .where(and(eq(reservas.fecha, fecha), ne(reservas.estado, 'rechazada')));
+    .where(and(eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])));
 }

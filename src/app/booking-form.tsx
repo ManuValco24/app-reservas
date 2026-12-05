@@ -2,26 +2,27 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
-import { getTaken, reservar } from '@/app/actions';
+import { getTaken, modificarReserva, reservar } from '@/app/actions';
 import { input } from '@/components/ui';
 import { diaSemana, fechaBonita } from '@/lib/dias';
 
 type Zona = { id: string; nombre: string; dias: number[] };
+type Editar = { id: string; fecha: string; hora: string; zona: string; comensales: number; nombre: string; telefono: string; email: string };
 type Horario = { id: string; zonaId: string; hora: string; mesas: number };
 
 const chip = (on: boolean) =>
   `rounded-xl border px-4 py-3 text-base font-medium transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-zinc-300 bg-white hover:bg-zinc-50'}`;
 
-export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCerrados }: { zonas: Zona[]; horarios: Horario[]; today: string; nowTime: string; cerrados: string[]; diasCerrados: number[] }) {
+export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCerrados, editar }: { editar?: Editar; zonas: Zona[]; horarios: Horario[]; today: string; nowTime: string; cerrados: string[]; diasCerrados: number[] }) {
   const router = useRouter();
-  const [fecha, setFecha] = useState(today);
+  const [fecha, setFecha] = useState(editar?.fecha ?? today);
   const [zonaId, setZonaId] = useState('');
   const [revisar, setRevisar] = useState(false);
-  const [hora, setHora] = useState('');
-  const [comensales, setComensales] = useState(2);
-  const [nombre, setNombre] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [email, setEmail] = useState('');
+  const [hora, setHora] = useState(editar?.hora ?? '');
+  const [comensales, setComensales] = useState(editar?.comensales ?? 2);
+  const [nombre, setNombre] = useState(editar?.nombre ?? '');
+  const [telefono, setTelefono] = useState(editar?.telefono ?? '');
+  const [email, setEmail] = useState(editar?.email ?? '');
   const [taken, setTaken] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
@@ -37,11 +38,11 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   const dia = diaSemana(fecha);
   const cerrado = cerrados.includes(fecha) || diasCerrados.includes(dia);
   const zonasDia = cerrado ? [] : zonas.filter((z) => z.dias.includes(dia));
-  const zonaActual = zonasDia.find((z) => z.id === zonaId) ?? zonasDia[0];
+  const zonaActual = zonasDia.find((z) => z.id === zonaId) ?? zonasDia.find((z) => z.nombre === editar?.zona) ?? zonasDia[0];
   const zona = zonaActual?.id ?? '';
 
   const horas = horarios.filter(
-    (h) => h.zonaId === zona && (taken[`${zonaActual?.nombre}|${h.hora}`] ?? 0) < h.mesas && (fecha !== today || h.hora > nowTime),
+    (h) => h.zonaId === zona && (taken[`${zonaActual?.nombre}|${h.hora}`] ?? 0) - (editar && fecha === editar.fecha && zonaActual?.nombre === editar.zona && h.hora === editar.hora ? 1 : 0) < h.mesas && (fecha !== today || h.hora > nowTime),
   );
 
   function submit(e: React.FormEvent) {
@@ -55,7 +56,8 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   function confirmar() {
     setError('');
     start(async () => {
-      const r = await reservar({ fecha, hora, comensales, zonaId: zona, nombre, telefono, email });
+      const datos = { fecha, hora, comensales, zonaId: zona, nombre, telefono, email };
+      const r = editar ? await modificarReserva(editar.id, datos) : await reservar(datos);
       if (r.ok) router.push(`/reserva/${r.id}`);
       else { setError(r.error); setRevisar(false); }
     });
@@ -76,7 +78,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
         </dl>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button disabled={pending} onClick={confirmar} className="rounded-xl bg-brand px-5 py-4 text-lg font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50">
-          {pending ? 'Reservando…' : 'Confirmar reserva'}
+          {pending ? 'Guardando…' : editar ? 'Guardar cambios' : 'Confirmar reserva'}
         </button>
         <button disabled={pending} onClick={() => setRevisar(false)} className="rounded-xl border border-zinc-300 px-5 py-3 font-medium">Modificar datos</button>
       </div>
@@ -140,7 +142,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
       </label>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <button disabled={cerrado || zonasDia.length === 0} className="rounded-xl bg-brand px-5 py-4 text-lg font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50">
-        Reservar mesa
+        {editar ? 'Revisar cambios' : 'Reservar mesa'}
       </button>
     </form>
   );

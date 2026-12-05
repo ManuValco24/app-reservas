@@ -54,11 +54,13 @@ export const reservas = sqliteTable(
     nombreCliente: text('nombre_cliente').notNull(),
     telefono: text().notNull(),
     email: text().notNull().default(''),
-    estado: text({ enum: ['pendiente', 'confirmada', 'rechazada'] }).notNull().default('pendiente'),
+    estado: text({ enum: ['pendiente', 'confirmada', 'rechazada', 'cancelada'] }).notNull().default('pendiente'),
     createdAt: text('created_at').notNull(),
   },
   (t) => [
     index('reservas_fecha_hora_idx').on(t.fecha, t.hora),
     index('reservas_slot_idx').on(t.fecha, t.zona, t.hora),
+    index('reservas_email_idx').on(t.email),
+    index('reservas_telefono_idx').on(t.telefono),
   ],
 );

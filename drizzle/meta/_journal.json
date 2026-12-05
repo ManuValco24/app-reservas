@@ -57,6 +57,13 @@
       "when": 1796499836846,
       "tag": "0007_purple_nomad",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796501141080,
+      "tag": "0008_stiff_roland_deschain",
+      "breakpoints": true
     }
   ]
 }

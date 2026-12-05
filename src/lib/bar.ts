@@ -21,16 +21,17 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 export async function emailCliente(
   b: { nombre: string; enlaceCarta: string },
   r: { email: string; nombreCliente: string; fecha: string; hora: string; comensales: number; zona: string },
-  estado: 'pendiente' | 'confirmada' | 'rechazada',
+  estado: 'pendiente' | 'confirmada' | 'rechazada' | 'cancelada',
 ) {
   if (!r.email) return;
   const [y, m, d] = r.fecha.split('-');
   const head = {
     pendiente: ['Hemos recibido tu reserva', 'El bar la revisará y te escribiremos por correo en cuanto la confirme.'],
     confirmada: ['Tu reserva está confirmada', '¡Te esperamos!'],
+    cancelada: ['Tu reserva ha sido cancelada', 'Hemos cancelado tu reserva. Cuando quieras, puedes hacer otra.'],
     rechazada: ['No hemos podido reservar tu mesa', 'Lo sentimos. Puedes probar con otra hora u otro día.'],
   }[estado];
-  const carta = b.enlaceCarta && estado !== 'rechazada' ? `<p><a href="${esc(b.enlaceCarta)}">Ver la carta</a></p>` : '';
+  const carta = b.enlaceCarta && estado !== 'rechazada' && estado !== 'cancelada' ? `<p><a href="${esc(b.enlaceCarta)}">Ver la carta</a></p>` : '';
   try {
     await totalum.email.send({
       to: r.email,

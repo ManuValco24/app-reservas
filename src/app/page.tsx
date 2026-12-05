@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { asc, gte } from 'drizzle-orm';
 
 import { BookingForm } from '@/app/booking-form';
@@ -31,6 +32,7 @@ export default async function Home() {
         cerrados={c.map((x) => x.fecha)}
         diasCerrados={parseDias(bar.diasCerrados)}
       />
+      <p className="mt-6 text-center"><Link href="/mi-reserva" className="font-medium text-brand underline">¿Ya tienes una reserva? Modificar o cancelar</Link></p>
     </main>
   );
 }
