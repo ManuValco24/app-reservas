@@ -1,0 +1,1 @@
+ALTER TABLE `bar` ADD `acceso_codigo` text DEFAULT 'reservas2026' NOT NULL;

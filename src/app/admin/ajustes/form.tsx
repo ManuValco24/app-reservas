@@ -5,7 +5,7 @@ import { guardarAjustes } from '@/app/admin/actions';
 import { button, input } from '@/components/ui';
 import { DIAS, parseDias } from '@/lib/dias';
 
-export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; diasCerrados: string } }) {
+export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; diasCerrados: string; accesoCodigo: string } }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -30,6 +30,8 @@ export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; 
         Confirmación automática al reservar
       </label>
       <p className="-mt-3 text-sm text-zinc-500">Desactivada: las reservas quedan pendientes hasta que las confirmes o rechaces. El cliente recibe siempre un correo con el estado.</p>
+      <label className="font-medium">Contraseña de acceso para entrar<input name="accesoCodigo" required defaultValue={bar.accesoCodigo} className={input} /></label>
+      <p className="-mt-3 text-sm text-zinc-500">Quien no la sepa no ve las pantallas de entrar ni de registrarse. Dásela solo a quien deba administrar.</p>
       <fieldset>
         <legend className="font-medium">Días de la semana que el bar cierra siempre</legend>
         <div className="mt-2 flex flex-wrap gap-3">

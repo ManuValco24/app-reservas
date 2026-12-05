@@ -32,6 +32,7 @@ export async function guardarAjustes(fd: FormData) {
   const set: Partial<typeof bar.$inferInsert> = {
     nombre,
     enlaceCarta,
+    ...(String(fd.get('accesoCodigo') ?? '').trim() ? { accesoCodigo: String(fd.get('accesoCodigo')).trim().slice(0, 60) } : {}),
     confirmacionAutomatica: fd.get('auto') === 'on',
     diasCerrados: fd.getAll('cerrado').map(String).filter((d) => /^[0-6]$/.test(d)).join(','),
   };

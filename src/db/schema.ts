@@ -13,6 +13,8 @@ export const bar = sqliteTable('bar', {
   whatsappUserId: text('whatsapp_user_id').notNull().default(''),
   // Días de la semana en que el bar cierra cada semana (0 = lunes … 6 = domingo), separados por comas.
   diasCerrados: text('dias_cerrados').notNull().default(''),
+  // Código que hay que escribir para ver las pantallas de entrar y registrarse.
+  accesoCodigo: text('acceso_codigo').notNull().default('reservas2026'),
 });
 
 // Fechas concretas en que el bar está cerrado.
