@@ -1,10 +1,22 @@
-// The empty landing (plan 06 §2): the first prompt builds the real app. No sign-in links: an app has them only once
-// it has accounts (`accounts: true` in src/lib/site.ts puts them in the header).
-export default function Home() {
+import { asc } from 'drizzle-orm';
+
+import { BookingForm } from '@/app/booking-form';
+import { db } from '@/db';
+import { horarios, zonas } from '@/db/schema';
+import { nowMadrid } from '@/lib/bar';
+
+export const metadata = { title: 'Reservar mesa' };
+
+export default async function Home() {
+  const [z, h] = await Promise.all([
+    db.select().from(zonas).orderBy(asc(zonas.orden)),
+    db.select().from(horarios).orderBy(asc(horarios.hora)),
+  ]);
   return (
-    <main className="mx-auto max-w-md px-6 py-[15vh]">
-      <h1 className="text-3xl font-semibold tracking-tight">Your app starts here</h1>
-      <p className="mt-3 text-zinc-600">Describe what you want to build and Totalum will build it.</p>
+    <main className="mx-auto max-w-lg px-4 py-8">
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Reserva tu mesa</h1>
+      <p className="mt-1 text-zinc-600">Elige día, hora y zona. Te avisaremos por WhatsApp.</p>
+      <BookingForm zonas={z} horarios={h} today={nowMadrid().today} nowTime={nowMadrid().time} />
     </main>
   );
 }

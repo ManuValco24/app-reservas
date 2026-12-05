@@ -2,7 +2,7 @@
 
 /* The project's design tokens (colours, radius): see _system-docs/design.md. */
 @theme {
-  --color-brand: oklch(0.55 0.2 260);
+  --color-brand: oklch(0.5 0.14 35);
   --color-accent: oklch(0.75 0.15 70);
 }
 

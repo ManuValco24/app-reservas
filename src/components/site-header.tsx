@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { SignOutButton } from '@/components/sign-out-button';
+import { getBar } from '@/lib/bar';
 import { currentSession } from '@/lib/auth';
 import { hasShell, site } from '@/lib/site';
 
@@ -10,6 +11,7 @@ const link = 'rounded-md px-3 py-2 text-sm font-medium text-zinc-600 transition-
 // Nothing until the app has links or accounts, so a one-page app shows only what was asked for.
 export async function SiteHeader() {
   if (!hasShell()) return null;
+  const bar = await getBar();
   const session = site.accounts ? await currentSession({ admin: false }) : null;
   const links = session ? [...site.nav, ...site.appNav] : site.nav;
   const items = (
@@ -24,13 +26,13 @@ export async function SiteHeader() {
       ) : (
         <>
           <Link className={link} href="/login">
-            Sign in
+            Entrar
           </Link>
           <Link
             className="rounded-lg bg-brand px-4 py-2 text-center text-sm font-medium text-white shadow-sm transition-colors hover:opacity-90"
             href="/register"
           >
-            Get started
+            Crear cuenta
           </Link>
         </>
       )}
@@ -44,8 +46,8 @@ export async function SiteHeader() {
           href="/"
         >
           {/* the user's logo (`logo` in src/lib/site.ts); a logo that already spells the name: drop the text */}
-          {site.logo ? <img alt="" className="h-9 w-auto" src={site.logo} /> : null}
-          {site.name}
+          {bar.logoUrl ? <img alt="" className="h-9 w-auto rounded" src={bar.logoUrl} /> : null}
+          {bar.nombre}
         </Link>
         <nav className="hidden items-center gap-1 md:flex">{items}</nav>
         <details className="relative md:hidden">

@@ -28,7 +28,7 @@ const fonts = '';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html className={fonts} lang="en">
+    <html className={fonts} lang="es">
       <body className="flex min-h-dvh flex-col bg-white font-sans text-zinc-900 antialiased">
         <SiteHeader />
         <div className="flex-1">{children}</div>
