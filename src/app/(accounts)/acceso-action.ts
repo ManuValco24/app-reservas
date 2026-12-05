@@ -10,7 +10,8 @@ export async function entrarConCodigo(fd: FormData) {
   if (!code || code !== bar.accesoCodigo) return { ok: false, error: 'Código incorrecto.' };
   (await cookies()).set('acceso', await accesoToken(bar.accesoCodigo), {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    partitioned: process.env.NODE_ENV === 'production',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 60 * 60 * 24 * 90,

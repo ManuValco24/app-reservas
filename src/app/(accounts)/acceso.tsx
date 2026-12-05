@@ -10,6 +10,6 @@ import { accesoToken } from '@/lib/acceso';
 export async function ConAcceso({ children }: { children: ReactNode }) {
   const bar = await getBar();
   const c = (await cookies()).get('acceso')?.value;
-  if (bar.accesoCodigo && c !== (await accesoToken(bar.accesoCodigo))) return <AccesoForm />;
+  if (bar.accesoCodigo && c !== (await accesoToken(bar.accesoCodigo))) return <AccesoForm>{children}</AccesoForm>;
   return children;
 }
