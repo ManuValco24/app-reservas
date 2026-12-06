@@ -15,6 +15,8 @@ export const bar = sqliteTable('bar', {
   diasCerrados: text('dias_cerrados').notNull().default(''),
   // Código que hay que escribir para ver las pantallas de entrar y registrarse.
   accesoCodigo: text('acceso_codigo').notNull().default('reservas2026'),
+  // Horas de antelación mínima para que un cliente reserve (0 = sin límite).
+  antelacionHoras: integer('antelacion_horas').notNull().default(2),
 });
 
 // Fechas concretas en que el bar está cerrado.

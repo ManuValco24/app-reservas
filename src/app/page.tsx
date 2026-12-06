@@ -29,6 +29,7 @@ export default async function Home() {
         horarios={h}
         today={today}
         nowTime={time}
+        antelacion={bar.antelacionHoras}
         cerrados={c.map((x) => x.fecha)}
         diasCerrados={parseDias(bar.diasCerrados)}
       />

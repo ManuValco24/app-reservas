@@ -1,0 +1,1 @@
+ALTER TABLE `bar` ADD `antelacion_horas` integer DEFAULT 2 NOT NULL;

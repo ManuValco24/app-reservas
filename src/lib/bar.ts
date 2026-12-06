@@ -6,7 +6,7 @@ import { bar } from '@/db/schema';
 
 export async function getBar() {
   const [row] = await db.select().from(bar).where(eq(bar.id, 'main')).limit(1);
-  return row ?? { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '', diasCerrados: '', accesoCodigo: 'reservas2026' };
+  return row ?? { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '', diasCerrados: '', accesoCodigo: 'reservas2026', antelacionHoras: 2 };
 }
 
 /** Today in Madrid as YYYY-MM-DD, and the current HH:MM there. */

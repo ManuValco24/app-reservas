@@ -31,6 +31,7 @@ export default async function Modificar({ params }: { params: Promise<{ id: stri
         horarios={h}
         today={today}
         nowTime={time}
+        antelacion={bar.antelacionHoras}
         cerrados={c.map((x) => x.fecha)}
         diasCerrados={parseDias(bar.diasCerrados)}
       />

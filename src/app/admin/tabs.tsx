@@ -10,12 +10,12 @@ const tabs = [
 
 export function AdminTabs({ active }: { active: string }) {
   return (
-    <nav className="-mt-2 flex gap-1 overflow-x-auto border-b border-zinc-200">
+    <nav className="-mt-2 flex flex-wrap gap-x-1 border-b border-zinc-200">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}
-          className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${t.href === active ? 'border-brand text-brand' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`}
+          className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${t.href === active ? 'border-brand text-brand' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`}
         >
           {t.label}
         </Link>

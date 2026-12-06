@@ -33,6 +33,7 @@ export async function guardarAjustes(fd: FormData) {
     nombre,
     enlaceCarta,
     confirmacionAutomatica: fd.get('auto') === 'on',
+    antelacionHoras: Math.min(72, Math.max(0, Math.floor(Number(fd.get('antelacion') ?? 2)) || 0)),
     diasCerrados: fd.getAll('cerrado').map(String).filter((d) => /^[0-6]$/.test(d)).join(','),
   };
   const file = fd.get('logo');
