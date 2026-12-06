@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
 import { getTaken, modificarReserva, reservar } from '@/app/actions';
+import { Calendario } from '@/app/calendario';
 import { input } from '@/components/ui';
 import { diaSemana, fechaBonita } from '@/lib/dias';
 
@@ -91,10 +92,10 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
 
   return (
     <form onSubmit={submit} className="mt-6 grid gap-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <label className="block font-medium">
-        Fecha
-        <input type="date" className={input} min={today} value={fecha} required onChange={(e) => { setFecha(e.target.value); setHora(''); setZonaId(''); }} />
-      </label>
+      <div>
+        <p className="font-medium">Fecha: <span className="font-normal">{fechaBonita(fecha)}</span></p>
+        <Calendario value={fecha} min={today} cerrados={cerrados} diasCerrados={diasCerrados} onChange={(f) => { setFecha(f); setHora(''); setZonaId(''); }} />
+      </div>
       {cerrado ? (
         <p className="rounded-xl bg-amber-50 p-3 text-amber-800">El bar está cerrado ese día. Elige otra fecha.</p>
       ) : zonasDia.length === 0 ? (
