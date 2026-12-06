@@ -39,6 +39,8 @@ export const horarios = sqliteTable(
     zonaId: text('zona_id').notNull().references(() => zonas.id),
     hora: text().notNull(),
     mesas: integer().notNull().default(5),
+    // Máximo de comensales por reserva en esa hora; 0 = abierto (elige el cliente, hasta 20).
+    maxComensales: integer('max_comensales').notNull().default(0),
   },
   (t) => [index('horarios_zona_hora_idx').on(t.zonaId, t.hora)],
 );

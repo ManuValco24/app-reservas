@@ -2,6 +2,7 @@ import { asc } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
 import { AdminTabs } from '@/app/admin/tabs';
+import { NuevaZona } from '@/app/admin/horarios/nueva-zona';
 import { ZonaEditor } from '@/app/admin/horarios/editor';
 import { AppPage } from '@/components/ui';
 import { db } from '@/db';
@@ -24,8 +25,9 @@ export default async function Horarios() {
     <AppPage title="Zonas y horas" description="Elige en qué días se puede reservar cada zona y a qué horas.">
       <AdminTabs active="/admin/horarios" />
       {z.map((zona) => (
-        <ZonaEditor key={zona.id} zona={{ id: zona.id, nombre: zona.nombre, dias: parseDias(zona.dias) }} horas={h.filter((x) => x.zonaId === zona.id)} />
+        <ZonaEditor key={`${zona.id}-${zona.nombre}`} zona={{ id: zona.id, nombre: zona.nombre, dias: parseDias(zona.dias) }} horas={h.filter((x) => x.zonaId === zona.id)} />
       ))}
+      <NuevaZona zonas={z.map((x) => ({ id: x.id, nombre: x.nombre }))} />
     </AppPage>
   );
 }

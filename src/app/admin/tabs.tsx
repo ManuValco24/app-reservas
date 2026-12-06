@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 const tabs = [
   { href: '/admin', label: 'Reservas' },
+  { href: '/admin/informe', label: 'Informes PDF' },
   { href: '/admin/horarios', label: 'Zonas y horas' },
   { href: '/admin/cierres', label: 'Días cerrados' },
   { href: '/admin/ajustes', label: 'Ajustes' },

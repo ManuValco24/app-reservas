@@ -1,5 +1,5 @@
 'use server';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { totalum } from 'totalum-sdk';
 
@@ -111,4 +111,142 @@ export async function delCierre(fecha: string) {
   await db.delete(cierres).where(eq(cierres.fecha, fecha));
   revalidatePath('/');
   revalidatePath('/admin/cierres');
+}
+
+export async function setMaxComensales(id: string, max: number) {
+  await guard();
+  const n = Math.floor(Number(max));
+  if (!(n >= 0 && n <= 20)) return;
+  await db.update(horarios).set({ maxComensales: n }).where(eq(horarios.id, id));
+  revalidatePath('/');
+  revalidatePath('/admin/horarios');
+}
+
+export async function addZona(nombre: string, copiarDe: string) {
+  await guard();
+  const n = String(nombre ?? '').trim().slice(0, 40);
+  if (!n) return { ok: false, error: 'Escribe el nombre de la zona.' };
+  const todas = await db.select().from(zonas);
+  if (todas.some((z) => z.nombre.toLowerCase() === n.toLowerCase())) return { ok: false, error: 'Ya hay una zona con ese nombre.' };
+  const id = `z-${crypto.randomUUID().slice(0, 8)}`;
+  const orden = todas.reduce((m, z) => Math.max(m, z.orden), 0) + 1;
+  const origen = todas.find((z) => z.id === copiarDe);
+  const horas = origen ? await db.select().from(horarios).where(eq(horarios.zonaId, origen.id)) : [];
+  await db.batch([
+    db.insert(zonas).values({ id, nombre: n, orden, dias: origen?.dias ?? '0,1,2,3,4,5,6' }),
+    ...horas.map((h) => db.insert(horarios).values({ id: `${id}-${h.hora.replace(':', '')}`, zonaId: id, hora: h.hora, mesas: h.mesas, maxComensales: h.maxComensales })),
+  ] as never);
+  console.log('zona añadida', id);
+  revalidatePath('/');
+  revalidatePath('/admin/horarios');
+  return { ok: true };
+}
+
+export async function renombrarZona(id: string, nombre: string) {
+  await guard();
+  const n = String(nombre ?? '').trim().slice(0, 40);
+  if (!n) return { ok: false, error: 'Escribe el nombre de la zona.' };
+  const todas = await db.select().from(zonas);
+  const z = todas.find((x) => x.id === id);
+  if (!z) return { ok: false, error: 'Zona no encontrada.' };
+  if (todas.some((x) => x.id !== id && x.nombre.toLowerCase() === n.toLowerCase())) return { ok: false, error: 'Ya hay una zona con ese nombre.' };
+  await db.batch([
+    db.update(zonas).set({ nombre: n }).where(eq(zonas.id, id)),
+    db.update(reservas).set({ zona: n }).where(eq(reservas.zona, z.nombre)),
+  ] as never);
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
+export async function delZona(id: string) {
+  await guard();
+  await db.batch([db.delete(horarios).where(eq(horarios.zonaId, id)), db.delete(zonas).where(eq(zonas.id, id))] as never);
+  console.log('zona quitada', id);
+  revalidatePath('/');
+  revalidatePath('/admin/horarios');
+}
+
+/** Reserva hecha por el administrador: sin límites de fecha, hora ni aforo. */
+export async function reservaAdmin(input: { fecha: string; hora: string; comensales: number; zona: string; nombre: string; telefono: string; email: string }) {
+  await guard();
+  const nombre = String(input.nombre ?? '').trim().slice(0, 80);
+  const telefono = String(input.telefono ?? '').replace(/[\s.-]/g, '').slice(0, 25);
+  const email = String(input.email ?? '').trim().toLowerCase().slice(0, 120);
+  const comensales = Math.floor(Number(input.comensales));
+  const zona = String(input.zona ?? '').trim().slice(0, 40);
+  if (!nombre) return { ok: false, error: 'Escribe el nombre del cliente.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fecha)) return { ok: false, error: 'Elige una fecha.' };
+  if (!HORA.test(input.hora)) return { ok: false, error: 'Elige una hora.' };
+  if (!(comensales >= 1 && comensales <= 99)) return { ok: false, error: 'Los comensales deben ser entre 1 y 99.' };
+  if (!zona) return { ok: false, error: 'Elige una zona.' };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'El correo no es válido.' };
+  const id = crypto.randomUUID();
+  await db.insert(reservas).values({ id, fecha: input.fecha, hora: input.hora, comensales, zona, nombreCliente: nombre, telefono, email, estado: 'confirmada', createdAt: new Date().toISOString() });
+  console.log('reserva creada por el administrador', id);
+  if (email) await emailCliente(await getBar(), { email, nombreCliente: nombre, fecha: input.fecha, hora: input.hora, comensales, zona }, 'confirmada');
+  revalidatePath('/admin');
+  return { ok: true };
+}
+
+export type Informe = {
+  desde: string; hasta: string; total: number; comensales: number;
+  porEstado: { estado: string; n: number; personas: number }[];
+  porZona: { zona: string; n: number; personas: number }[];
+  porHora: { hora: string; n: number; personas: number }[];
+  porDia: { fecha: string; n: number; personas: number }[];
+  lista: { fecha: string; hora: string; zona: string; nombre: string; telefono: string; comensales: number; estado: string }[];
+};
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export async function datosInforme(desde: string, hasta: string): Promise<Informe | null> {
+  await guard();
+  const f = /^\d{4}-\d{2}-\d{2}$/;
+  if (!f.test(desde) || !f.test(hasta) || hasta < desde) return null;
+  const rows = await db.select().from(reservas).where(and(sql`${reservas.fecha} >= ${desde}`, sql`${reservas.fecha} <= ${hasta}`)).orderBy(reservas.fecha, reservas.hora).limit(5000);
+  const vivas = rows.filter((r) => r.estado === 'pendiente' || r.estado === 'confirmada');
+  const agrupa = <K extends string>(list: typeof rows, key: (r: (typeof rows)[number]) => string, name: K) => {
+    const m = new Map<string, { n: number; personas: number }>();
+    for (const r of list) { const a = m.get(key(r)) ?? { n: 0, personas: 0 }; a.n++; a.personas += r.comensales; m.set(key(r), a); }
+    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => ({ [name]: k, ...v }));
+  };
+  return {
+    desde, hasta, total: vivas.length, comensales: vivas.reduce((s, r) => s + r.comensales, 0),
+    porEstado: agrupa(rows, (r) => r.estado, 'estado') as Informe['porEstado'],
+    porZona: agrupa(vivas, (r) => r.zona, 'zona') as Informe['porZona'],
+    porHora: agrupa(vivas, (r) => r.hora, 'hora') as Informe['porHora'],
+    porDia: agrupa(vivas, (r) => r.fecha, 'fecha') as Informe['porDia'],
+    lista: rows.map((r) => ({ fecha: r.fecha, hora: r.hora, zona: r.zona, nombre: r.nombreCliente, telefono: r.telefono, comensales: r.comensales, estado: r.estado })),
+  };
+}
+
+export async function pdfInforme(desde: string, hasta: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const d = await datosInforme(desde, hasta);
+  if (!d) return { ok: false, error: 'Elige unas fechas válidas.' };
+  const b = await getBar();
+  const fb = (x: string) => x.split('-').reverse().join('/');
+  const tabla = (titulo: string, cab: string, filas: [string, number, number][]) =>
+    `<h2>${titulo}</h2><table><tr><th>${cab}</th><th>Reservas</th><th>Comensales</th></tr>${filas.map((r) => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') || '<tr><td colspan="3">Sin datos</td></tr>'}</table>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;color:#111;font-size:12px}h1{margin:0}h2{margin:22px 0 6px;font-size:15px}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f4f6}
+.k{display:flex;gap:12px;margin-top:14px}.k div{flex:1;border:1px solid #ddd;border-radius:8px;padding:10px}.k b{font-size:22px;display:block}
+</style></head><body>
+<h1>${esc(b.nombre)} · Historial de reservas</h1><p>Del ${fb(desde)} al ${fb(hasta)}</p>
+<div class="k"><div><b>${d.total}</b>Reservas (sin canceladas ni rechazadas)</div><div><b>${d.comensales}</b>Comensales</div></div>
+${tabla('Por estado', 'Estado', d.porEstado.map((r) => [r.estado, r.n, r.personas]))}
+${tabla('Por zona', 'Zona', d.porZona.map((r) => [r.zona, r.n, r.personas]))}
+${tabla('Por hora', 'Hora', d.porHora.map((r) => [r.hora, r.n, r.personas]))}
+${tabla('Por día', 'Día', d.porDia.map((r) => [fb(r.fecha), r.n, r.personas]))}
+<h2>Detalle de reservas</h2><table><tr><th>Fecha</th><th>Hora</th><th>Zona</th><th>Cliente</th><th>Teléfono</th><th>Pers.</th><th>Estado</th></tr>
+${d.lista.map((r) => `<tr><td>${fb(r.fecha)}</td><td>${r.hora}</td><td>${esc(r.zona)}</td><td>${esc(r.nombre)}</td><td>${esc(r.telefono)}</td><td>${r.comensales}</td><td>${r.estado}</td></tr>`).join('') || '<tr><td colspan="7">Sin reservas</td></tr>'}</table>
+</body></html>`;
+  try {
+    const pdf = await totalum.pdf.fromHtml({ name: `reservas-${desde}-${hasta}`, html, options: { format: 'A4', printBackground: true, margin: { top: '15mm', bottom: '15mm', left: '12mm', right: '12mm' } } });
+    console.log('informe pdf generado', desde, hasta);
+    return { ok: true, url: pdf.url };
+  } catch (e) {
+    console.error('informe pdf falló', e);
+    return { ok: false, error: 'No se pudo crear el PDF. Inténtalo de nuevo.' };
+  }
 }

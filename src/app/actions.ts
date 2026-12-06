@@ -92,6 +92,7 @@ async function guardar(input: Input, editId?: string): Promise<Res> {
     .select({ n: sql<number>`count(*)` })
     .from(reservas)
     .where(and(eq(reservas.fecha, input.fecha), eq(reservas.zona, zona.nombre), eq(reservas.hora, input.hora), editId ? ne(reservas.id, editId) : undefined, notInArray(reservas.estado, ['rechazada', 'cancelada'])));
+  if (slot.maxComensales > 0 && comensales > slot.maxComensales) return { ok: false, error: `A esa hora el máximo es de ${slot.maxComensales} comensales.` };
   if ((taken?.n ?? 0) >= slot.mesas) return { ok: false, error: 'Esa hora se ha completado. Elige otra.' };
 
   const id = editId ?? crypto.randomUUID();

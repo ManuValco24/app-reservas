@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AdminTabs } from '@/app/admin/tabs';
+import { NuevaReserva } from '@/app/admin/nueva';
 import { AutoRefresh, EstadoButtons } from '@/app/admin/controls';
 import { AppPage, Badge, Card, EmptyState, Stat } from '@/components/ui';
-import { bar as barT, cierres, reservas } from '@/db/schema';
+import { bar as barT, cierres, reservas, zonas } from '@/db/schema';
 import { isAdmin } from '@/lib/admin';
 import { diaSemana, DIAS, fechaBonita, parseDias } from '@/lib/dias';
 import { nowMadrid } from '@/lib/bar';
@@ -23,10 +24,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     db_count(fecha),
     db.select().from(cierres).where(eq(cierres.fecha, fecha)).limit(1),
     db.select().from(barT).where(eq(barT.id, 'main')).limit(1),
+    db.select({ nombre: zonas.nombre }).from(zonas).orderBy(asc(zonas.orden)),
   ] as const);
   if (!user) redirect('/login');
   if (!isAdmin(user)) redirect('/');
-  const [rows, [c], [cierre], [barRow]] = data;
+  const [rows, [c], [cierre], [barRow], zs] = data;
   const bar = barRow ?? { diasCerrados: '' };
   const dia = diaSemana(fecha);
   const cerrado = cierre ? (cierre.motivo || 'Día cerrado') : parseDias(bar.diasCerrados).includes(dia) ? `Cierre semanal (${DIAS[dia].toLowerCase()})` : '';
@@ -49,6 +51,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     >
       <AdminTabs active="/admin" />
       <AutoRefresh />
+      <NuevaReserva key={fecha} fecha={fecha} zonas={zs.map((z) => z.nombre)} />
       {cerrado && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">El bar está cerrado este día: {cerrado}.</p>}
       <div className="grid grid-cols-3 gap-4">
         <Stat label="Reservas" value={c?.n ?? 0} hint="Sin contar rechazadas ni canceladas" />

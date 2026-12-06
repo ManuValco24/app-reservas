@@ -8,7 +8,7 @@ import { diaSemana, fechaBonita } from '@/lib/dias';
 
 type Zona = { id: string; nombre: string; dias: number[] };
 type Editar = { id: string; fecha: string; hora: string; zona: string; comensales: number; nombre: string; telefono: string; email: string };
-type Horario = { id: string; zonaId: string; hora: string; mesas: number };
+type Horario = { id: string; zonaId: string; hora: string; mesas: number; maxComensales: number };
 
 const chip = (on: boolean) =>
   `rounded-xl border px-4 py-3 text-base font-medium transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-zinc-300 bg-white hover:bg-zinc-50'}`;
@@ -45,10 +45,14 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
     (h) => h.zonaId === zona && (taken[`${zonaActual?.nombre}|${h.hora}`] ?? 0) - (editar && fecha === editar.fecha && zonaActual?.nombre === editar.zona && h.hora === editar.hora ? 1 : 0) < h.mesas && (fecha !== today || h.hora > nowTime),
   );
 
+  const maxC = horas.find((h) => h.hora === hora)?.maxComensales || 20;
+  const comensalesOk = Math.min(comensales, maxC);
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     if (!hora) return setError('Elige una hora.');
+    if (comensales > maxC) setComensales(maxC);
     setRevisar(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -56,7 +60,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   function confirmar() {
     setError('');
     start(async () => {
-      const datos = { fecha, hora, comensales, zonaId: zona, nombre, telefono, email };
+      const datos = { fecha, hora, comensales: comensalesOk, zonaId: zona, nombre, telefono, email };
       const r = editar ? await modificarReserva(editar.id, datos) : await reservar(datos);
       if (r.ok) router.push(`/reserva/${r.id}`);
       else { setError(r.error); setRevisar(false); }
@@ -71,7 +75,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
           <dt className="text-zinc-500">Fecha</dt><dd className="font-medium">{fechaBonita(fecha)}</dd>
           <dt className="text-zinc-500">Hora</dt><dd className="font-medium">{hora}</dd>
           <dt className="text-zinc-500">Zona</dt><dd className="font-medium">{zonaActual?.nombre}</dd>
-          <dt className="text-zinc-500">Comensales</dt><dd className="font-medium">{comensales}</dd>
+          <dt className="text-zinc-500">Comensales</dt><dd className="font-medium">{comensalesOk}</dd>
           <dt className="text-zinc-500">Nombre</dt><dd className="font-medium">{nombre}</dd>
           <dt className="text-zinc-500">Teléfono</dt><dd className="font-medium">{telefono}</dd>
           <dt className="text-zinc-500">Correo</dt><dd className="break-all font-medium">{email}</dd>
@@ -120,11 +124,11 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
         </>
       )}
       <div>
-        <p className="font-medium">Comensales</p>
+        <p className="font-medium">Comensales{maxC < 20 && <span className="text-sm font-normal text-zinc-500"> (máximo {maxC} a esta hora)</span>}</p>
         <div className="mt-2 flex items-center gap-4">
-          <button type="button" aria-label="Menos" className={chip(false)} onClick={() => setComensales((n) => Math.max(1, n - 1))}>−</button>
-          <span className="w-8 text-center text-2xl font-semibold">{comensales}</span>
-          <button type="button" aria-label="Más" className={chip(false)} onClick={() => setComensales((n) => Math.min(20, n + 1))}>+</button>
+          <button type="button" aria-label="Menos" className={chip(false)} onClick={() => setComensales(Math.max(1, comensalesOk - 1))}>−</button>
+          <span className="w-8 text-center text-2xl font-semibold">{comensalesOk}</span>
+          <button type="button" aria-label="Más" className={chip(false)} onClick={() => setComensales(Math.min(maxC, comensalesOk + 1))}>+</button>
         </div>
       </div>
       <label className="block font-medium">

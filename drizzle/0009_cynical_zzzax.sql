@@ -1,0 +1,1 @@
+ALTER TABLE `horarios` ADD `max_comensales` integer DEFAULT 0 NOT NULL;
