@@ -11,6 +11,8 @@ type Zona = { id: string; nombre: string; dias: number[] };
 type Editar = { id: string; fecha: string; hora: string; zona: string; comensales: number; nombre: string; telefono: string; email: string };
 type Horario = { id: string; zonaId: string; hora: string; mesas: number; maxComensales: number };
 
+const sumar2h = (t: string) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) + 120; return m >= 1440 ? '99:99' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
 const chip = (on: boolean) =>
   `rounded-xl border px-4 py-3 text-base font-medium transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-zinc-300 bg-white hover:bg-zinc-50'}`;
 
@@ -18,6 +20,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   const router = useRouter();
   const [fecha, setFecha] = useState(editar?.fecha ?? today);
   const [zonaId, setZonaId] = useState('');
+  const [abierto, setAbierto] = useState(false);
   const [revisar, setRevisar] = useState(false);
   const [hora, setHora] = useState(editar?.hora ?? '');
   const [comensales, setComensales] = useState(editar?.comensales ?? 2);
@@ -42,8 +45,10 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   const zonaActual = zonasDia.find((z) => z.id === zonaId) ?? zonasDia.find((z) => z.nombre === editar?.zona) ?? zonasDia[0];
   const zona = zonaActual?.id ?? '';
 
+  const limite = sumar2h(nowTime);
+  const sinMargen = fecha === today ? horarios.filter((h) => h.zonaId === zona && h.hora > nowTime && h.hora < limite) : [];
   const horas = horarios.filter(
-    (h) => h.zonaId === zona && (taken[`${zonaActual?.nombre}|${h.hora}`] ?? 0) - (editar && fecha === editar.fecha && zonaActual?.nombre === editar.zona && h.hora === editar.hora ? 1 : 0) < h.mesas && (fecha !== today || h.hora > nowTime),
+    (h) => h.zonaId === zona && (taken[`${zonaActual?.nombre}|${h.hora}`] ?? 0) - (editar && fecha === editar.fecha && zonaActual?.nombre === editar.zona && h.hora === editar.hora ? 1 : 0) < h.mesas && (fecha !== today || h.hora >= limite),
   );
 
   const maxC = horas.find((h) => h.hora === hora)?.maxComensales || 20;
@@ -93,8 +98,11 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
   return (
     <form onSubmit={submit} className="mt-6 grid gap-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <div>
-        <p className="font-medium">Fecha: <span className="font-normal">{fechaBonita(fecha)}</span></p>
-        <Calendario value={fecha} min={today} cerrados={cerrados} diasCerrados={diasCerrados} onChange={(f) => { setFecha(f); setHora(''); setZonaId(''); }} />
+        <p className="font-medium">Fecha</p>
+        <button type="button" onClick={() => setAbierto(!abierto)} className={`${input} flex items-center justify-between text-left`}>
+          <span>{fechaBonita(fecha)}</span><span aria-hidden>📅</span>
+        </button>
+        {abierto && <Calendario value={fecha} min={today} cerrados={cerrados} diasCerrados={diasCerrados} onChange={(f) => { setFecha(f); setHora(''); setZonaId(''); setAbierto(false); }} />}
       </div>
       {cerrado ? (
         <p className="rounded-xl bg-amber-50 p-3 text-amber-800">El bar está cerrado ese día. Elige otra fecha.</p>
@@ -112,6 +120,9 @@ export function BookingForm({ zonas, horarios, today, nowTime, cerrados, diasCer
           </div>
           <div>
             <p className="font-medium">Hora</p>
+            {sinMargen.length > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Solo se puede reservar hasta 2 horas antes. Las horas de hoy anteriores a las {limite} ya no están disponibles. Para reservar antes, llama al bar.</p>
+            )}
             {horas.length === 0 ? (
               <p className="mt-2 rounded-xl bg-zinc-100 p-3 text-sm text-zinc-600">No quedan horas libres en esta zona para ese día.</p>
             ) : (

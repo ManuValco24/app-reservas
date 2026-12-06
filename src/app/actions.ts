@@ -88,6 +88,8 @@ async function guardar(input: Input, editId?: string): Promise<Res> {
   if (cierre || parseDias(bar.diasCerrados).includes(dia)) return { ok: false, error: 'El bar está cerrado ese día.' };
   if (!parseDias(zona.dias).includes(dia)) return { ok: false, error: 'Esa zona no está disponible ese día.' };
   if (input.fecha === today && input.hora <= time) return { ok: false, error: 'Esa hora ya ha pasado.' };
+  const lim = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + 120;
+  if (input.fecha === today && Number(input.hora.slice(0, 2)) * 60 + Number(input.hora.slice(3, 5)) < lim) return { ok: false, error: 'Solo se puede reservar hasta 2 horas antes de la hora de la reserva. Elige una hora más tarde o llama al bar.' };
   const [taken] = await db
     .select({ n: sql<number>`count(*)` })
     .from(reservas)
