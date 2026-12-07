@@ -137,7 +137,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, antelacion, cerra
       )}
       <div>
         <p className="font-medium">Comensales{maxC < 20 && <span className="text-sm font-normal text-zinc-500"> (máximo {maxC} a esta hora)</span>}</p>
-        <div className="mt-2 flex items-center gap-4">
+        <div className="mt-2 flex items-center justify-center gap-4">
           <button type="button" aria-label="Menos" className={chip(false)} onClick={() => setComensales(Math.max(1, comensalesOk - 1))}>−</button>
           <span className="w-8 text-center text-2xl font-semibold">{comensalesOk}</span>
           <button type="button" aria-label="Más" className={chip(false)} onClick={() => setComensales(Math.min(maxC, comensalesOk + 1))}>+</button>
