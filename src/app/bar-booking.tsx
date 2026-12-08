@@ -19,8 +19,8 @@ export async function BarBooking({ bar }: { bar: { id: string; nombre: string; l
     <main className="mx-auto max-w-lg px-4 py-8">
       <div className="text-center">
         {bar.logoUrl && <img src={bar.logoUrl} alt={bar.nombre} className="mx-auto mb-5 max-h-40 w-auto max-w-full object-contain sm:max-h-48" />}
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Reserva tu mesa</h1>
-        <p className="mt-1 text-zinc-600">{bar.nombre}. Elige día, hora y zona. Te confirmaremos por correo.</p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Reservas {bar.nombre}</h1>
+        <p className="mt-1 text-zinc-600">Elige día, hora y zona. Te confirmaremos por correo.</p>
       </div>
       <BookingForm
         barId={bar.id}
