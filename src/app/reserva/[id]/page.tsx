@@ -19,8 +19,9 @@ const text = {
 
 export default async function Reserva({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [[r], bar] = await Promise.all([db.select().from(reservas).where(eq(reservas.id, id)).limit(1), getBar()]);
+  const [r] = await db.select().from(reservas).where(eq(reservas.id, id)).limit(1);
   if (!r) notFound();
+  const bar = await getBar(r.barId);
   const [y, m, d] = r.fecha.split('-');
   return (
     <main className="mx-auto max-w-lg px-4 py-8">

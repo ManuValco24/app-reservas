@@ -16,7 +16,7 @@ const sumarH = (t: string, h: number) => { const m = Number(t.slice(0, 2)) * 60 
 const chip = (on: boolean) =>
   `rounded-xl border px-4 py-3 text-base font-medium transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-zinc-300 bg-white hover:bg-zinc-50'}`;
 
-export function BookingForm({ zonas, horarios, today, nowTime, antelacion, cerrados, diasCerrados, editar }: { editar?: Editar; zonas: Zona[]; horarios: Horario[]; today: string; nowTime: string; antelacion: number; cerrados: string[]; diasCerrados: number[] }) {
+export function BookingForm({ barId, zonas, horarios, today, nowTime, antelacion, cerrados, diasCerrados, editar }: { barId: string; editar?: Editar; zonas: Zona[]; horarios: Horario[]; today: string; nowTime: string; antelacion: number; cerrados: string[]; diasCerrados: number[] }) {
   const router = useRouter();
   const [fecha, setFecha] = useState(editar?.fecha ?? today);
   const [zonaId, setZonaId] = useState('');
@@ -33,7 +33,7 @@ export function BookingForm({ zonas, horarios, today, nowTime, antelacion, cerra
 
   useEffect(() => {
     let alive = true;
-    getTaken(fecha).then((rows) => {
+    getTaken(fecha, barId).then((rows) => {
       if (alive) setTaken(Object.fromEntries(rows.map((r) => [`${r.zona}|${r.hora}`, Number(r.n)])));
     });
     return () => { alive = false; };

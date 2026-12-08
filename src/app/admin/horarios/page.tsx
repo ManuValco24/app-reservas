@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
 import { AdminTabs } from '@/app/admin/tabs';
@@ -7,20 +7,19 @@ import { ZonaEditor } from '@/app/admin/horarios/editor';
 import { AppPage } from '@/components/ui';
 import { db } from '@/db';
 import { horarios, zonas } from '@/db/schema';
-import { isAdmin } from '@/lib/admin';
-import { currentSession } from '@/lib/auth';
+import { SinBar } from '@/app/admin/sin-bar';
+import { miBar } from '@/lib/mibar';
 import { parseDias } from '@/lib/dias';
 
 export const metadata = { title: 'Zonas y horas' };
 
 export default async function Horarios() {
-  const s = await currentSession();
-  if (!s) redirect('/login');
-  if (!isAdmin(s.user)) redirect('/');
-  const [z, h] = await Promise.all([
-    db.select().from(zonas).orderBy(asc(zonas.orden)),
-    db.select().from(horarios).orderBy(asc(horarios.hora)),
-  ]);
+  const m = await miBar();
+  if (!m) redirect('/login');
+  if (!m.bar) return <SinBar />;
+  const bar = m.bar;
+  const z = await db.select().from(zonas).where(eq(zonas.barId, bar.id)).orderBy(asc(zonas.orden));
+  const h = z.length ? await db.select().from(horarios).where(inArray(horarios.zonaId, z.map((x) => x.id))).orderBy(asc(horarios.hora)) : [];
   return (
     <AppPage title="Zonas y horas" description="Elige en qué días se puede reservar cada zona y a qué horas.">
       <AdminTabs active="/admin/horarios" />

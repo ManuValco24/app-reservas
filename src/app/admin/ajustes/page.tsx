@@ -2,23 +2,23 @@ import { redirect } from 'next/navigation';
 
 import { SettingsForm } from '@/app/admin/ajustes/form';
 import { AdminTabs } from '@/app/admin/tabs';
+import { siteUrl } from '@/lib/seo';
 import { AppPage, Card } from '@/components/ui';
-import { isAdmin } from '@/lib/admin';
-import { getBar } from '@/lib/bar';
-import { currentSession } from '@/lib/auth';
+import { SinBar } from '@/app/admin/sin-bar';
+import { miBar } from '@/lib/mibar';
 
 export const metadata = { title: 'Ajustes' };
 
 export default async function Ajustes() {
-  const s = await currentSession();
-  if (!s) redirect('/login');
-  if (!isAdmin(s.user)) redirect('/');
-  const bar = await getBar();
+  const m = await miBar();
+  if (!m) redirect('/login');
+  if (!m.bar) return <SinBar />;
+  const bar = m.bar;
   return (
     <AppPage title="Ajustes del bar">
       <AdminTabs active="/admin/ajustes" />
       <Card>
-        <SettingsForm bar={bar} />
+        <SettingsForm origin={(await siteUrl()).replace(/^https?:\/\/dev-server\.invalid$/, '')} bar={bar} />
       </Card>
     </AppPage>
   );

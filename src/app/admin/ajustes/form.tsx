@@ -5,7 +5,7 @@ import { guardarAjustes } from '@/app/admin/actions';
 import { button, input } from '@/components/ui';
 import { DIAS, parseDias } from '@/lib/dias';
 
-export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; diasCerrados: string; accesoCodigo: string; antelacionHoras: number } }) {
+export function SettingsForm({ origin, bar }: { origin: string; bar: { slug: string | null; emailAviso: string; nombre: string; logoUrl: string; enlaceCarta: string; confirmacionAutomatica: boolean; diasCerrados: string; accesoCodigo: string; antelacionHoras: number } }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -19,6 +19,13 @@ export function SettingsForm({ bar }: { bar: { nombre: string; logoUrl: string; 
       }
     >
       <label className="font-medium">Nombre del bar<input name="nombre" required defaultValue={bar.nombre} className={input} /></label>
+      <div>
+        <label className="font-medium">Enlace de reservas para tus clientes
+          <div className="mt-1 flex items-center gap-1 text-sm"><span className="text-zinc-500">…/b/</span><input name="slug" required defaultValue={bar.slug ?? ''} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} className={input} /></div>
+        </label>
+        {bar.slug && <p className="mt-1 break-all text-sm text-zinc-500">Tu enlace: <a className="font-medium text-brand underline" href={`/b/${bar.slug}`} target="_blank">{origin}/b/{bar.slug}</a></p>}
+      </div>
+      <label className="font-medium">Correo donde recibes los avisos de reservas<input name="emailAviso" type="email" defaultValue={bar.emailAviso} className={input} /></label>
       <div>
         <p className="font-medium">Logo</p>
         {bar.logoUrl && <img src={bar.logoUrl} alt="" className="mt-2 h-14 w-auto rounded" />}

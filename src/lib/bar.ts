@@ -4,9 +4,21 @@ import { totalum } from 'totalum-sdk';
 import { db } from '@/db';
 import { bar } from '@/db/schema';
 
-export async function getBar() {
-  const [row] = await db.select().from(bar).where(eq(bar.id, 'main')).limit(1);
-  return row ?? { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '', diasCerrados: '', accesoCodigo: 'reservas2026', antelacionHoras: 2 };
+const BAR_VACIO = { id: 'main', nombre: 'Mi bar', logoUrl: '', enlaceCarta: '', confirmacionAutomatica: false, whatsappPhoneId: '', whatsappUserId: '', diasCerrados: '', accesoCodigo: 'reservas2026', antelacionHoras: 2, slug: null as string | null, ownerUserId: null as string | null, emailAviso: '' };
+
+export async function getBar(id = 'main') {
+  const [row] = await db.select().from(bar).where(eq(bar.id, id)).limit(1);
+  return row ?? { ...BAR_VACIO, id };
+}
+
+export async function getBarBySlug(slug: string) {
+  const [row] = await db.select().from(bar).where(eq(bar.slug, slug)).limit(1);
+  return row ?? null;
+}
+
+/** Correo donde el establecimiento recibe los avisos de reservas. */
+export function avisoEmail(b: { emailAviso: string }) {
+  return b.emailAviso || process.env.TOTALUM_OWNER_EMAIL || '';
 }
 
 /** Today in Madrid as YYYY-MM-DD, and the current HH:MM there. */

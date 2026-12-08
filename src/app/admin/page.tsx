@@ -6,11 +6,11 @@ import { AdminTabs } from '@/app/admin/tabs';
 import { NuevaReserva } from '@/app/admin/nueva';
 import { AutoRefresh, EstadoButtons } from '@/app/admin/controls';
 import { AppPage, Badge, Card, EmptyState, Stat } from '@/components/ui';
-import { bar as barT, cierres, reservas, zonas } from '@/db/schema';
-import { isAdmin } from '@/lib/admin';
+import { SinBar } from '@/app/admin/sin-bar';
+import { cierresBar, reservas, zonas } from '@/db/schema';
+import { miBar } from '@/lib/mibar';
 import { diaSemana, DIAS, fechaBonita, parseDias } from '@/lib/dias';
 import { nowMadrid } from '@/lib/bar';
-import { loadPage } from '@/lib/load-page';
 
 export const metadata = { title: 'Panel de reservas' };
 const tone = { pendiente: 'amber', confirmada: 'green', rechazada: 'red', cancelada: 'red' } as const;
@@ -19,17 +19,16 @@ const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Re
 export default async function Admin({ searchParams }: { searchParams: Promise<{ fecha?: string }> }) {
   const sp = await searchParams;
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha ?? '') ? sp.fecha! : nowMadrid().today;
-  const { user, data } = await loadPage(() => [
-    db_list(fecha),
-    db_count(fecha),
-    db.select().from(cierres).where(eq(cierres.fecha, fecha)).limit(1),
-    db.select().from(barT).where(eq(barT.id, 'main')).limit(1),
-    db.select({ nombre: zonas.nombre }).from(zonas).orderBy(asc(zonas.orden)),
+  const m = await miBar();
+  if (!m) redirect('/login');
+  if (!m.bar) return <SinBar />;
+  const bar = m.bar;
+  const [rows, [c], [cierre], zs] = await db.batch([
+    db_list(bar.id, fecha),
+    db_count(bar.id, fecha),
+    db.select().from(cierresBar).where(and(eq(cierresBar.barId, bar.id), eq(cierresBar.fecha, fecha))).limit(1),
+    db.select({ nombre: zonas.nombre }).from(zonas).where(eq(zonas.barId, bar.id)).orderBy(asc(zonas.orden)),
   ] as const);
-  if (!user) redirect('/login');
-  if (!isAdmin(user)) redirect('/');
-  const [rows, [c], [cierre], [barRow], zs] = data;
-  const bar = barRow ?? { diasCerrados: '' };
   const dia = diaSemana(fecha);
   const cerrado = cierre ? (cierre.motivo || 'Día cerrado') : parseDias(bar.diasCerrados).includes(dia) ? `Cierre semanal (${DIAS[dia].toLowerCase()})` : '';
   const pendientes = rows.filter((r) => r.estado === 'pendiente').length;
@@ -85,12 +84,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 }
 
 import { db } from '@/db';
-function db_list(fecha: string) {
-  return db.select().from(reservas).where(eq(reservas.fecha, fecha)).orderBy(asc(reservas.hora));
+function db_list(barId: string, fecha: string) {
+  return db.select().from(reservas).where(and(eq(reservas.barId, barId), eq(reservas.fecha, fecha))).orderBy(asc(reservas.hora));
 }
-function db_count(fecha: string) {
+function db_count(barId: string, fecha: string) {
   return db
     .select({ n: sql<number>`count(*)`, personas: sql<number>`coalesce(sum(${reservas.comensales}),0)` })
     .from(reservas)
-    .where(and(eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])));
+    .where(and(eq(reservas.barId, barId), eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])));
 }

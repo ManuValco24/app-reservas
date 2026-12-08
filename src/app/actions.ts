@@ -3,16 +3,16 @@ import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import { totalum } from 'totalum-sdk';
 
 import { db } from '@/db';
-import { cierres, horarios, reservas, zonas } from '@/db/schema';
-import { getBar, emailCliente, nowMadrid } from '@/lib/bar';
+import { cierresBar, horarios, reservas, zonas } from '@/db/schema';
+import { avisoEmail, getBar, emailCliente, nowMadrid } from '@/lib/bar';
 import { diaSemana, parseDias } from '@/lib/dias';
 
-export async function getTaken(fecha: string) {
+export async function getTaken(fecha: string, barId: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return [];
   return db
     .select({ zona: reservas.zona, hora: reservas.hora, n: sql<number>`count(*)` })
     .from(reservas)
-    .where(and(eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])))
+    .where(and(eq(reservas.barId, String(barId)), eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])))
     .groupBy(reservas.zona, reservas.hora);
 }
 
@@ -35,8 +35,8 @@ export async function cancelarReserva(id: string): Promise<{ ok: boolean }> {
   if (!r || r.estado === 'cancelada') return { ok: !!r };
   await db.update(reservas).set({ estado: 'cancelada' }).where(eq(reservas.id, r.id));
   console.log('reserva cancelada', r.id);
-  const bar = await getBar();
-  const owner = process.env.TOTALUM_OWNER_EMAIL;
+  const bar = await getBar(r.barId);
+  const owner = avisoEmail(bar);
   if (owner) {
     try {
       await totalum.email.send({ to: owner, subject: `Reserva cancelada: ${r.fecha} ${r.hora}`, html: `<p>${r.nombreCliente.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)} ha cancelado su reserva del ${r.fecha} a las ${r.hora} (${r.comensales} personas, ${r.zona}).</p>`, from: { name: bar.nombre } });
@@ -77,13 +77,14 @@ async function guardar(input: Input, editId?: string): Promise<Res> {
   const { today, time } = nowMadrid();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fecha) || input.fecha < today) return { ok: false, error: 'Elige una fecha válida.' };
 
-  const [[zona], [slot], [cierre], bar] = await Promise.all([
-    db.select().from(zonas).where(eq(zonas.id, input.zonaId)).limit(1),
+  const [zona] = await db.select().from(zonas).where(eq(zonas.id, input.zonaId)).limit(1);
+  if (!zona) return { ok: false, error: 'Esa hora no está disponible.' };
+  const [[slot], [cierre], bar] = await Promise.all([
     db.select().from(horarios).where(and(eq(horarios.zonaId, input.zonaId), eq(horarios.hora, input.hora))).limit(1),
-    db.select().from(cierres).where(eq(cierres.fecha, input.fecha)).limit(1),
-    getBar(),
+    db.select().from(cierresBar).where(and(eq(cierresBar.barId, zona.barId), eq(cierresBar.fecha, input.fecha))).limit(1),
+    getBar(zona.barId),
   ]);
-  if (!zona || !slot) return { ok: false, error: 'Esa hora no está disponible.' };
+  if (!slot) return { ok: false, error: 'Esa hora no está disponible.' };
   const dia = diaSemana(input.fecha);
   if (cierre || parseDias(bar.diasCerrados).includes(dia)) return { ok: false, error: 'El bar está cerrado ese día.' };
   if (!parseDias(zona.dias).includes(dia)) return { ok: false, error: 'Esa zona no está disponible ese día.' };
@@ -93,24 +94,24 @@ async function guardar(input: Input, editId?: string): Promise<Res> {
   const [taken] = await db
     .select({ n: sql<number>`count(*)` })
     .from(reservas)
-    .where(and(eq(reservas.fecha, input.fecha), eq(reservas.zona, zona.nombre), eq(reservas.hora, input.hora), editId ? ne(reservas.id, editId) : undefined, notInArray(reservas.estado, ['rechazada', 'cancelada'])));
+    .where(and(eq(reservas.barId, zona.barId), eq(reservas.fecha, input.fecha), eq(reservas.zona, zona.nombre), eq(reservas.hora, input.hora), editId ? ne(reservas.id, editId) : undefined, notInArray(reservas.estado, ['rechazada', 'cancelada'])));
   if (slot.maxComensales > 0 && comensales > slot.maxComensales) return { ok: false, error: `A esa hora el máximo es de ${slot.maxComensales} comensales.` };
   if ((taken?.n ?? 0) >= slot.mesas) return { ok: false, error: 'Esa hora se ha completado. Elige otra.' };
 
   const id = editId ?? crypto.randomUUID();
   const estado = bar.confirmacionAutomatica ? 'confirmada' : 'pendiente';
   if (editId) {
-    await db.update(reservas).set({ fecha: input.fecha, hora: input.hora, comensales, zona: zona.nombre, nombreCliente: nombre, telefono, email, estado }).where(eq(reservas.id, editId));
+    await db.update(reservas).set({ fecha: input.fecha, hora: input.hora, comensales, zona: zona.nombre, barId: zona.barId, nombreCliente: nombre, telefono, email, estado }).where(eq(reservas.id, editId));
     console.log('reserva modificada', id, estado);
   } else {
     await db.insert(reservas).values({
-      id, fecha: input.fecha, hora: input.hora, comensales, zona: zona.nombre, nombreCliente: nombre, telefono, email, estado,
+      id, barId: zona.barId, fecha: input.fecha, hora: input.hora, comensales, zona: zona.nombre, nombreCliente: nombre, telefono, email, estado,
       createdAt: new Date().toISOString(),
     });
     console.log('reserva creada', id, estado);
   }
 
-  const owner = process.env.TOTALUM_OWNER_EMAIL;
+  const owner = avisoEmail(bar);
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   if (owner) {
     try {

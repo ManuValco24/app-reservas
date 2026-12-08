@@ -1,5 +1,5 @@
 // The project's Drizzle schema — the source of truth for `npm run db:generate` (A3.5). Add the app's tables
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, uniqueIndex, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 // below. Event logs, telemetry and analytics streams do not belong in this database (A3.18).
 export * from './schema.auth';
 
@@ -17,7 +17,11 @@ export const bar = sqliteTable('bar', {
   accesoCodigo: text('acceso_codigo').notNull().default('reservas2026'),
   // Horas de antelación mínima para que un cliente reserve (0 = sin límite).
   antelacionHoras: integer('antelacion_horas').notNull().default(2),
-});
+  // Enlace propio del establecimiento (/b/<slug>), la cuenta que lo administra y el correo donde recibe los avisos.
+  slug: text(),
+  ownerUserId: text('owner_user_id'),
+  emailAviso: text('email_aviso').notNull().default(''),
+}, (t) => [uniqueIndex('bar_slug_idx').on(t.slug), index('bar_owner_idx').on(t.ownerUserId)]);
 
 // Fechas concretas en que el bar está cerrado.
 export const cierres = sqliteTable('cierres', {
@@ -25,13 +29,26 @@ export const cierres = sqliteTable('cierres', {
   motivo: text().notNull().default(''),
 });
 
+// Cierres por establecimiento (la tabla `cierres` es la antigua, solo del bar principal).
+export const cierresBar = sqliteTable(
+  'cierres_bar',
+  {
+    id: text().primaryKey(),
+    barId: text('bar_id').notNull().references(() => bar.id),
+    fecha: text().notNull(),
+    motivo: text().notNull().default(''),
+  },
+  (t) => [uniqueIndex('cierres_bar_fecha_idx').on(t.barId, t.fecha)],
+);
+
 export const zonas = sqliteTable('zonas', {
   id: text().primaryKey(),
   nombre: text().notNull(),
   orden: integer().notNull().default(0),
   // Días de la semana en que la zona está abierta (0 = lunes … 6 = domingo), separados por comas.
   dias: text().notNull().default('0,1,2,3,4,5,6'),
-});
+  barId: text('bar_id').notNull().default('main'),
+}, (t) => [index('zonas_bar_orden_idx').on(t.barId, t.orden)]);
 
 // Franjas por zona; `mesas` = cuántas reservas admite esa franja.
 export const horarios = sqliteTable(
@@ -60,8 +77,10 @@ export const reservas = sqliteTable(
     email: text().notNull().default(''),
     estado: text({ enum: ['pendiente', 'confirmada', 'rechazada', 'cancelada'] }).notNull().default('pendiente'),
     createdAt: text('created_at').notNull(),
+    barId: text('bar_id').notNull().default('main'),
   },
   (t) => [
+    index('reservas_bar_fecha_idx').on(t.barId, t.fecha, t.hora),
     index('reservas_fecha_hora_idx').on(t.fecha, t.hora),
     index('reservas_slot_idx').on(t.fecha, t.zona, t.hora),
     index('reservas_email_idx').on(t.email),

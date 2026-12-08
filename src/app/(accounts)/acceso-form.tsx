@@ -12,7 +12,7 @@ export function AccesoForm({ children }: { children: ReactNode }) {
   const [, start] = useTransition();
   if (dentro) return children;
   return (
-    <AuthShell title="Acceso del administrador" lead="Escribe la contraseña de acceso que te ha dado el bar.">
+    <AuthShell title="Acceso del administrador" lead="Escribe la contraseña de acceso que te ha dado quien gestiona la app.">
       <form
         className="grid gap-4"
         action={(fd) =>

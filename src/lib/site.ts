@@ -1,6 +1,6 @@
 // The app's name and header links, in one place: the header, the footer and every page title read them.
 export const site = {
-  name: 'Reservas del bar',
+  name: 'Reservas',
   description: 'Reserva tu mesa en el bar desde el móvil.',
   /** The logo image's URL (the user's file): the header, the footer and the browser icon show it. Empty: the name alone. */
   logo: '',
@@ -28,7 +28,7 @@ export const site = {
   /** The owner's and staff's addresses for admin pages: one counts only once its account verified the e-mail (`isAdmin`, `@/lib/admin`). */
   admins: [] as string[],
   /** Links everyone sees (landing sections, public pages). */
-  nav: [{ href: '/', label: 'Reservar' }] as { href: string; label: string }[],
+  nav: [] as { href: string; label: string }[],
   /** Links only signed-in users see (dashboard, lists, admin). */
   appNav: [{ href: '/admin', label: 'Panel' }] as { href: string; label: string }[],
 };
