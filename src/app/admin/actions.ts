@@ -27,6 +27,13 @@ export async function setEstado(id: string, estado: 'confirmada' | 'rechazada' |
   revalidatePath('/admin');
 }
 
+export async function eliminarReserva(id: string) {
+  const b = await guard();
+  await db.delete(reservas).where(and(eq(reservas.id, id), eq(reservas.barId, b.id)));
+  console.log('reserva eliminada', id);
+  revalidatePath('/admin');
+}
+
 export async function guardarAjustes(fd: FormData) {
   const b = await guard();
   const slug = String(fd.get('slug') ?? '').trim().toLowerCase();

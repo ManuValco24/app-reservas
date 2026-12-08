@@ -130,7 +130,7 @@ function Lista({ items }: { items: (typeof reservas.$inferSelect)[] }) {
           </p>
           {r.email && <p className="text-sm text-zinc-600"><a className="underline" href={`mailto:${r.email}`}>{r.email}</a></p>}
         </div>
-        {r.estado !== 'cancelada' && r.estado !== 'caducada' && <EstadoButtons id={r.id} estado={r.estado} />}
+        <EstadoButtons id={r.id} estado={r.estado} />
       </li>
     ))}
   </ul>
