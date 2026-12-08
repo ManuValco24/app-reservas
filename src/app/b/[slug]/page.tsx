@@ -11,5 +11,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const b = await getBarBySlug((await params).slug);
   if (!b) notFound();
-  return <BarBooking bar={b} />;
+  return (
+    <>
+      {b.enlaceCarta && (
+        <a
+          href={b.enlaceCarta}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fixed right-16 top-0 z-20 flex h-16 items-center text-sm font-semibold text-brand hover:underline md:left-6 md:right-auto"
+        >
+          Ver la carta
+        </a>
+      )}
+      <BarBooking bar={b} />
+    </>
+  );
 }

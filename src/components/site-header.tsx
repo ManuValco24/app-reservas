@@ -40,12 +40,7 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/80 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link
-          className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight"
-          href="/"
-        >
-          {site.name}
-        </Link>
+        <span />
         <nav className="hidden items-center gap-1 md:flex">{items}</nav>
         <MobileMenu>{items}</MobileMenu>
       </div>
