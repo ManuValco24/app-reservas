@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ne, notInArray, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -10,26 +10,28 @@ import { SinBar } from '@/app/admin/sin-bar';
 import { cierresBar, reservas, zonas } from '@/db/schema';
 import { miBar } from '@/lib/mibar';
 import { diaSemana, DIAS, fechaBonita, parseDias } from '@/lib/dias';
-import { nowMadrid } from '@/lib/bar';
+import { expirarReservas, nowMadrid } from '@/lib/bar';
 
 export const metadata = { title: 'Panel de reservas' };
-const tone = { pendiente: 'amber', confirmada: 'green', rechazada: 'red', cancelada: 'red' } as const;
-const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada', cancelada: 'Cancelada' } as const;
+const tone = { pendiente: 'amber', confirmada: 'green', rechazada: 'red', cancelada: 'red', caducada: 'red', llegada: 'green' } as const;
+const label = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada', cancelada: 'Cancelada', caducada: 'Caducada', llegada: 'Ha llegado' } as const;
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ fecha?: string; n?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ fecha?: string; n?: string; caducadas?: string }> }) {
   const sp = await searchParams;
   const hoy = nowMadrid().today;
   const dia1 = /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha ?? '');
   const todas = !dia1;
   const fecha = dia1 ? sp.fecha! : hoy;
   const limite = Math.min(Math.max(parseInt(sp.n ?? '', 10) || 100, 100), 1000);
+  const cad = sp.caducadas === '1';
+  await expirarReservas();
   const m = await miBar();
   if (!m) redirect('/login');
   if (!m.bar) return <SinBar />;
   const bar = m.bar;
   const [rows, [c], [cierre], zs] = await db.batch([
-    db_list(bar.id, fecha, todas, limite + 1),
-    db_count(bar.id, fecha, todas),
+    db_list(bar.id, fecha, todas, limite + 1, cad),
+    db_count(bar.id, fecha, todas, cad),
     db.select().from(cierresBar).where(and(eq(cierresBar.barId, bar.id), eq(cierresBar.fecha, fecha))).limit(1),
     db.select({ nombre: zonas.nombre }).from(zonas).where(eq(zonas.barId, bar.id)).orderBy(asc(zonas.orden)),
   ] as const);
@@ -48,7 +50,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const nav = 'rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium';
   return (
     <AppPage
-      title={todas ? 'Próximas reservas' : 'Reservas del día'}
+      title={`${cad ? 'Reservas caducadas' : todas ? 'Próximas reservas' : 'Reservas del día'}`}
       description={todas ? 'Todas las reservas desde hoy, ordenadas por fecha. Se actualiza solo cada minuto.' : 'Se actualiza solo cada minuto.'}
       action={
         <form className="flex flex-wrap items-center gap-2">
@@ -57,6 +59,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Link className={nav} href={`/admin?fecha=${mover(1)}`} aria-label="Día siguiente">→</Link>
           <input type="date" name="fecha" defaultValue={fecha} className="rounded-lg border border-zinc-300 px-3 py-2" />
           <button className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium">Ver día</button>
+          <Link className={nav} href={cad ? (todas ? '/admin' : `/admin?fecha=${fecha}`) : (todas ? '/admin?caducadas=1' : `/admin?fecha=${fecha}&caducadas=1`)}>{cad ? 'Ver activas' : 'Ver caducadas'}</Link>
+          {cad && !todas && <input type="hidden" name="caducadas" value="1" />}
           {!todas && <Link className={nav} href="/admin">Ver todas</Link>}
         </form>
       }
@@ -80,7 +84,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <Lista items={g.items} />
               </Card>
             ))}
-            {hayMas && <Link className={`${nav} block text-center`} href={`/admin?n=${limite + 100}`}>Cargar más reservas</Link>}
+            {hayMas && <Link className={`${nav} block text-center`} href={`/admin?n=${limite + 100}${cad ? '&caducadas=1' : ''}`}>Cargar más reservas</Link>}
           </>
         )
       ) : (
@@ -97,17 +101,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 }
 
 import { db } from '@/db';
-function db_list(barId: string, fecha: string, todas: boolean, limite: number) {
+function db_list(barId: string, fecha: string, todas: boolean, limite: number, cad: boolean) {
   const q = db.select().from(reservas);
+  const est = cad ? eq(reservas.estado, 'caducada') : ne(reservas.estado, 'caducada');
+  if (cad && todas) return q.where(and(eq(reservas.barId, barId), est)).orderBy(desc(reservas.fecha), desc(reservas.hora)).limit(limite);
   return todas
-    ? q.where(and(eq(reservas.barId, barId), gte(reservas.fecha, fecha))).orderBy(asc(reservas.fecha), asc(reservas.hora)).limit(limite)
-    : q.where(and(eq(reservas.barId, barId), eq(reservas.fecha, fecha))).orderBy(asc(reservas.hora));
+    ? q.where(and(eq(reservas.barId, barId), gte(reservas.fecha, fecha), est)).orderBy(asc(reservas.fecha), asc(reservas.hora)).limit(limite)
+    : q.where(and(eq(reservas.barId, barId), eq(reservas.fecha, fecha), est)).orderBy(asc(reservas.hora));
 }
-function db_count(barId: string, fecha: string, todas: boolean) {
+function db_count(barId: string, fecha: string, todas: boolean, cad: boolean) {
   return db
     .select({ n: sql<number>`count(*)`, personas: sql<number>`coalesce(sum(${reservas.comensales}),0)` })
     .from(reservas)
-    .where(and(eq(reservas.barId, barId), todas ? gte(reservas.fecha, fecha) : eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])));
+    .where(and(eq(reservas.barId, barId), todas ? (cad ? undefined : gte(reservas.fecha, fecha)) : eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada', 'caducada'])));
 }
 
 function Lista({ items }: { items: (typeof reservas.$inferSelect)[] }) {
@@ -124,7 +130,7 @@ function Lista({ items }: { items: (typeof reservas.$inferSelect)[] }) {
           </p>
           {r.email && <p className="text-sm text-zinc-600"><a className="underline" href={`mailto:${r.email}`}>{r.email}</a></p>}
         </div>
-        {r.estado !== 'cancelada' && <EstadoButtons id={r.id} estado={r.estado} />}
+        {r.estado !== 'cancelada' && r.estado !== 'caducada' && <EstadoButtons id={r.id} estado={r.estado} />}
       </li>
     ))}
   </ul>

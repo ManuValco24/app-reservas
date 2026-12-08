@@ -15,10 +15,13 @@ export function AutoRefresh() {
 
 export function EstadoButtons({ id, estado }: { id: string; estado: string }) {
   const [pending, start] = useTransition();
-  const go = (e: 'confirmada' | 'rechazada') => start(() => setEstado(id, e));
+  const go = (e: 'confirmada' | 'rechazada' | 'llegada') => start(() => setEstado(id, e));
   return (
     <div className="flex gap-2">
-      {estado !== 'confirmada' && (
+      {estado === 'confirmada' && (
+        <button disabled={pending} onClick={() => go('llegada')} className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Ha llegado</button>
+      )}
+      {estado !== 'confirmada' && estado !== 'llegada' && (
         <button disabled={pending} onClick={() => go('confirmada')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Confirmar</button>
       )}
       {estado !== 'rechazada' && (

@@ -135,6 +135,9 @@ export function BookingForm({ barId, zonas, horarios, today, nowTime, antelacion
           </div>
         </>
       )}
+      <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">
+        ⏱️ IMPORTANTE: Tu mesa se mantendrá reservada durante 20 minutos desde la hora indicada. Si no te presentas dentro de ese tiempo, la reserva quedará cancelada y la mesa volverá a estar disponible.
+      </p>
       <div>
         <p className="font-medium">Comensales{maxC < 20 && <span className="text-sm font-normal text-zinc-500"> (máximo {maxC} a esta hora)</span>}</p>
         <div className="mt-2 flex items-center justify-center gap-4">

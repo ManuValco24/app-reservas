@@ -75,7 +75,7 @@ export const reservas = sqliteTable(
     nombreCliente: text('nombre_cliente').notNull(),
     telefono: text().notNull(),
     email: text().notNull().default(''),
-    estado: text({ enum: ['pendiente', 'confirmada', 'rechazada', 'cancelada'] }).notNull().default('pendiente'),
+    estado: text({ enum: ['pendiente', 'confirmada', 'rechazada', 'cancelada', 'caducada', 'llegada'] }).notNull().default('pendiente'),
     createdAt: text('created_at').notNull(),
     barId: text('bar_id').notNull().default('main'),
   },

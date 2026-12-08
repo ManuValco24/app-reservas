@@ -4,15 +4,16 @@ import { totalum } from 'totalum-sdk';
 
 import { db } from '@/db';
 import { cierresBar, horarios, reservas, zonas } from '@/db/schema';
-import { avisoEmail, getBar, emailCliente, nowMadrid } from '@/lib/bar';
+import { avisoEmail, getBar, emailCliente, expirarReservas, nowMadrid } from '@/lib/bar';
 import { diaSemana, parseDias } from '@/lib/dias';
 
 export async function getTaken(fecha: string, barId: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return [];
+  await expirarReservas();
   return db
     .select({ zona: reservas.zona, hora: reservas.hora, n: sql<number>`count(*)` })
     .from(reservas)
-    .where(and(eq(reservas.barId, String(barId)), eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada'])))
+    .where(and(eq(reservas.barId, String(barId)), eq(reservas.fecha, fecha), notInArray(reservas.estado, ['rechazada', 'cancelada', 'caducada'])))
     .groupBy(reservas.zona, reservas.hora);
 }
 
@@ -26,7 +27,7 @@ export async function reservar(input: Input): Promise<Res> {
 export async function modificarReserva(id: string, input: Input): Promise<Res> {
   const [r] = await db.select({ estado: reservas.estado, fecha: reservas.fecha }).from(reservas).where(eq(reservas.id, String(id))).limit(1);
   if (!r) return { ok: false, error: 'No encontramos esa reserva.' };
-  if (r.estado === 'cancelada' || r.estado === 'rechazada') return { ok: false, error: 'Esa reserva ya no se puede modificar.' };
+  if (r.estado === 'cancelada' || r.estado === 'rechazada' || r.estado === 'caducada') return { ok: false, error: 'Esa reserva ya no se puede modificar.' };
   return guardar(input, id);
 }
 
@@ -49,6 +50,7 @@ export async function cancelarReserva(id: string): Promise<{ ok: boolean }> {
 }
 
 export async function buscarReservas(contacto: string) {
+  await expirarReservas();
   const q = String(contacto ?? '').trim().toLowerCase().slice(0, 120);
   const digits = q.replace(/\D/g, '');
   const { today } = nowMadrid();
@@ -66,6 +68,7 @@ export async function buscarReservas(contacto: string) {
 }
 
 async function guardar(input: Input, editId?: string): Promise<Res> {
+  await expirarReservas();
   const nombre = String(input.nombre ?? '').trim().slice(0, 80);
   const telefono = String(input.telefono ?? '').replace(/[\s.-]/g, '').slice(0, 25);
   const email = String(input.email ?? '').trim().toLowerCase().slice(0, 120);
@@ -94,7 +97,7 @@ async function guardar(input: Input, editId?: string): Promise<Res> {
   const [taken] = await db
     .select({ n: sql<number>`count(*)` })
     .from(reservas)
-    .where(and(eq(reservas.barId, zona.barId), eq(reservas.fecha, input.fecha), eq(reservas.zona, zona.nombre), eq(reservas.hora, input.hora), editId ? ne(reservas.id, editId) : undefined, notInArray(reservas.estado, ['rechazada', 'cancelada'])));
+    .where(and(eq(reservas.barId, zona.barId), eq(reservas.fecha, input.fecha), eq(reservas.zona, zona.nombre), eq(reservas.hora, input.hora), editId ? ne(reservas.id, editId) : undefined, notInArray(reservas.estado, ['rechazada', 'cancelada', 'caducada'])));
   if (slot.maxComensales > 0 && comensales > slot.maxComensales) return { ok: false, error: `A esa hora el máximo es de ${slot.maxComensales} comensales.` };
   if ((taken?.n ?? 0) >= slot.mesas) return { ok: false, error: 'Esa hora se ha completado. Elige otra.' };
 

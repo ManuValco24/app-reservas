@@ -20,7 +20,7 @@ export default async function Modificar({ params }: { params: Promise<{ id: stri
     getBar(r.barId),
   ]);
   const h = z.length ? await db.select().from(horarios).where(inArray(horarios.zonaId, z.map((x) => x.id))).orderBy(asc(horarios.hora)) : [];
-  if (r.estado === 'cancelada' || r.estado === 'rechazada') redirect(`/reserva/${id}`);
+  if (r.estado === 'cancelada' || r.estado === 'rechazada' || r.estado === 'caducada') redirect(`/reserva/${id}`);
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
       <h1 className="text-center font-display text-3xl font-semibold tracking-tight">Modificar reserva</h1>

@@ -17,12 +17,12 @@ async function guard() {
 
 const zonasDe = (barId: string) => db.select({ id: zonas.id }).from(zonas).where(eq(zonas.barId, barId));
 
-export async function setEstado(id: string, estado: 'confirmada' | 'rechazada') {
+export async function setEstado(id: string, estado: 'confirmada' | 'rechazada' | 'llegada') {
   const b = await guard();
   const [r] = await db.select().from(reservas).where(and(eq(reservas.id, id), eq(reservas.barId, b.id))).limit(1);
   if (!r) return;
   await db.update(reservas).set({ estado }).where(eq(reservas.id, id));
-  await emailCliente(b, r, estado);
+  if (estado !== 'llegada') await emailCliente(b, r, estado);
   console.log('reserva', id, estado);
   revalidatePath('/admin');
 }
@@ -218,7 +218,7 @@ export async function datosInforme(desde: string, hasta: string): Promise<Inform
   const f = /^\d{4}-\d{2}-\d{2}$/;
   if (!f.test(desde) || !f.test(hasta) || hasta < desde) return null;
   const rows = await db.select().from(reservas).where(and(eq(reservas.barId, b.id), sql`${reservas.fecha} >= ${desde}`, sql`${reservas.fecha} <= ${hasta}`)).orderBy(reservas.fecha, reservas.hora).limit(5000);
-  const vivas = rows.filter((r) => r.estado === 'pendiente' || r.estado === 'confirmada');
+  const vivas = rows.filter((r) => r.estado === 'pendiente' || r.estado === 'confirmada' || r.estado === 'llegada');
   const agrupa = <K extends string>(list: typeof rows, key: (r: (typeof rows)[number]) => string, name: K) => {
     const m = new Map<string, { n: number; personas: number }>();
     for (const r of list) { const a = m.get(key(r)) ?? { n: 0, personas: 0 }; a.n++; a.personas += r.comensales; m.set(key(r), a); }
